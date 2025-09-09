@@ -27,9 +27,9 @@ local function extract_chat_data(item)
 
   if data ~= nil and data.choices ~= nil then
     return {
-      citations = data.citations,
       content = (data.choices[1].delta or {}).content,
       finish_reason = data.choices[1].finish_reason,
+      search_results = data.search_results,
     }
   end
 end
@@ -63,7 +63,7 @@ function M.request_completion(handlers, params, options)
       local data = extract_chat_data(message.data)
 
       if data == nil then
-        if not message.data == '[DONE]' then
+        if message.data ~= '[DONE]' then
           handlers.on_error(
             vim.inspect({
               data = message.data,
@@ -80,8 +80,16 @@ function M.request_completion(handlers, params, options)
 
         if data.finish_reason ~= nil then
           completion = completion .. citations_delimit_start
-          for index, citation in ipairs(data.citations) do
-            completion = completion .. index .. '. <' .. citation .. '>\n'
+          for index, result in ipairs(data.search_results) do
+            completion = completion
+              .. string.format('%d.', index)
+              .. string.format(' [%s](%s)', result.title, result.url)
+              .. string.format(' %s', result.snippet)
+              .. string.format(
+                ' (Published: %s, Updated: %s)\n',
+                result.date or '',
+                result.last_updated or ''
+              )
           end
           completion = completion .. citations_delimit_stop
           handlers.on_finish(completion, data.finish_reason)
